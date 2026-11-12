@@ -1,0 +1,26 @@
+Recast upgrade status (2026-11-02)
+
+Upstream: D:\Lambda Wars Dev\recastnavigation @ 9f4ce64 (v1.6.0 + commits)
+Vendored: lambdawars\src\thirdparty\recastnavigation\{Recast,Detour,DetourTileCache}
+Backup:   lambdawars\src\thirdparty\recastnavigation_pre_upgrade_bak
+
+Done:
+- Replaced Recast / Detour / DetourTileCache Source+Include with upstream
+- Re-applied Lambda Wars forks (see NOTES.txt)
+- Synced src\public\{recast,detour,detourtilecache}
+- Added RecastAssert.cpp / DetourAssert.cpp to vs2010 vcxprojs
+- Built Release|Win32 libs with VS2019 BuildTools (PlatformToolset=v142 override):
+    src\lib\public\Recast.lib
+    src\lib\public\Detour.lib
+    src\lib\public\DetourTileCache.lib
+
+NOT done yet:
+- Full game client/server link (wars_*.vcxproj still target v120_xp; this machine lacks that toolset)
+- In-game navmesh smoke test / rebuild .recast assets if tile formats diverge
+- Optional: DetourCrowd (unused by LW currently)
+
+Rebuild libs (when VS C++ desktop tools available):
+  msbuild RecastBuild\Build\vs2010\recastnavigation.sln ^
+    /t:Recast;Detour;DetourTileCache ^
+    /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v120_xp
+  Prefer matching the game projects' PlatformToolset when producing shipping libs.

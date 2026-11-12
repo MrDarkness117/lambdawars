@@ -1,0 +1,26 @@
+Lambda Wars forks to re-apply on upstream Recast (v1.6.0+ / 9f4ce64):
+
+1) DetourNavMeshQuery::findNearestPoly optional 6th arg `const float* testPt = NULL`
+   - Search box still uses center/halfExtents; distance ranking uses testPt when set.
+   - Used by CRecastMesh::ComputeAdjustedStartAndEnd for alternate start test positions.
+   - Upstream instead added bool* isOverPoly overload — keep BOTH: testPt for LW, isOverPoly for upstream.
+
+2) DetourTileCache DT_MAX_TOUCHED_TILES: 8 -> 16
+   - Comment in header: large buildings cover more than 8 tiles.
+
+3) DetourTileCache obstacle areaId
+   - addObstacle / addBoxObstacle take unsigned char areaId
+   - dtTileCacheObstacle stores areaId; rasterize uses ob->areaId (not hardcoded 0)
+   - Enables per-unit obstacle poly areas (SAMPLE_POLYAREA_OBSTACLE_*)
+
+4) DetourTileCache polygon / convex-hull obstacles (LW-only)
+   - DT_OBSTACLE_POLYGON, dtObstaclePolygon, DT_MAX_CONVEX_HULL_VERTICES=8
+   - addPolygonObstacle(...)
+   - dtMarkPolyArea(...) in DetourTileCacheBuilder
+   - Used by CRecastMesh::AddTempObstacle convex-hull path for buildings
+
+5) public/ mirrors thirdparty Include headers (must stay in sync after upgrade)
+
+Build: RecastBuild/Build/vs2010/*.vcxproj -> lib/public/{Recast,Detour,DetourTileCache}.lib
+Game links those from wars_server.vcxproj / wars_client.vcxproj
+New upstream files to add to vcxproj: RecastAssert.cpp, DetourAssert.cpp

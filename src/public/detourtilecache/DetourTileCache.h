@@ -3,16 +3,13 @@
 
 #include "detour/DetourStatus.h"
 
-
-
 typedef unsigned int dtObstacleRef;
-
 typedef unsigned int dtCompressedTileRef;
 
 /// Flags for addTile
 enum dtCompressedTileFlags
 {
-	DT_COMPRESSEDTILE_FREE_DATA = 0x01,					///< Navmesh owns the tile memory and should free it.
+	DT_COMPRESSEDTILE_FREE_DATA = 0x01	///< Navmesh owns the tile memory and should free it.
 };
 
 struct dtCompressedTile
@@ -32,7 +29,7 @@ enum ObstacleState
 	DT_OBSTACLE_EMPTY,
 	DT_OBSTACLE_PROCESSING,
 	DT_OBSTACLE_PROCESSED,
-	DT_OBSTACLE_REMOVING,
+	DT_OBSTACLE_REMOVING
 };
 
 enum ObstacleType
@@ -40,7 +37,7 @@ enum ObstacleType
 	DT_OBSTACLE_CYLINDER,
 	DT_OBSTACLE_BOX, // AABB
 	DT_OBSTACLE_ORIENTED_BOX, // OBB
-	DT_OBSTACLE_POLYGON,
+	DT_OBSTACLE_POLYGON // Lambda Wars: convex-hull building obstacles
 };
 
 struct dtObstacleCylinder
@@ -73,7 +70,7 @@ struct dtObstaclePolygon
 	int nverts;
 };
 
-// Was 8, changed to 16 for Lambda Wars (due some large buildings covering more than 8 tiles)
+// Was 8 upstream; Lambda Wars uses 16 (large buildings span more than 8 tiles)
 static const int DT_MAX_TOUCHED_TILES = 16;
 struct dtTileCacheObstacle
 {
@@ -92,7 +89,7 @@ struct dtTileCacheObstacle
 	unsigned char state;
 	unsigned char ntouched;
 	unsigned char npending;
-	// optional alternative area id
+	// Lambda Wars: optional area id so units can filter "their" building obstacles
 	unsigned char areaId;
 	dtTileCacheObstacle* next;
 };
@@ -112,12 +109,9 @@ struct dtTileCacheParams
 
 struct dtTileCacheMeshProcess
 {
-	virtual ~dtTileCacheMeshProcess() { }
-
-	virtual void process(struct dtNavMeshCreateParams* params,
-						 unsigned char* polyAreas, unsigned short* polyFlags) = 0;
+	virtual ~dtTileCacheMeshProcess();
+	virtual void process(struct dtNavMeshCreateParams* params, unsigned char* polyAreas, unsigned short* polyFlags) = 0;
 };
-
 
 class dtTileCache
 {
@@ -154,7 +148,7 @@ public:
 	
 	dtStatus removeTile(dtCompressedTileRef ref, unsigned char** data, int* dataSize);
 	
-	// Cylinder obstacle.
+	// Cylinder obstacle. areaId: Lambda Wars per-obstacle poly area (0 = null/unwalkable).
 	dtStatus addObstacle(const float* pos, const float radius, const float height, unsigned char areaId, dtObstacleRef* result);
 
 	// Aabb obstacle.
@@ -162,10 +156,10 @@ public:
 
 	// Box obstacle: can be rotated in Y.
 	dtStatus addBoxObstacle(const float* center, const float* halfExtents, const float yRadians, unsigned char areaId, dtObstacleRef* result);
-	
-	// Polygon obstacle
-	dtStatus addPolygonObstacle(const float* pos, const float* convexHullVertices, int numConvexHullVertices, const float height, unsigned char areaId, dtObstacleRef* result);
 
+	// Lambda Wars: convex-hull / polygon obstacle (buildings).
+	dtStatus addPolygonObstacle(const float* pos, const float* convexHullVertices, int numConvexHullVertices, const float height, unsigned char areaId, dtObstacleRef* result);
+	
 	dtStatus removeObstacle(const dtObstacleRef ref);
 	
 	dtStatus queryTiles(const float* bmin, const float* bmax,
@@ -237,7 +231,7 @@ private:
 	enum ObstacleRequestAction
 	{
 		REQUEST_ADD,
-		REQUEST_REMOVE,
+		REQUEST_REMOVE
 	};
 	
 	struct ObstacleRequest
@@ -265,16 +259,13 @@ private:
 	dtTileCacheObstacle* m_obstacles;
 	dtTileCacheObstacle* m_nextFreeObstacle;
 	
-	//static const int MAX_REQUESTS = 64; // Original
-	static const int MAX_REQUESTS = 2048;
+	static const int MAX_REQUESTS = 64;
 	ObstacleRequest m_reqs[MAX_REQUESTS];
 	int m_nreqs;
 	
-	//static const int MAX_UPDATE = 64; // Original
-	static const int MAX_UPDATE = 2048;
+	static const int MAX_UPDATE = 64;
 	dtCompressedTileRef m_update[MAX_UPDATE];
 	int m_nupdate;
-	
 };
 
 dtTileCache* dtAllocTileCache();

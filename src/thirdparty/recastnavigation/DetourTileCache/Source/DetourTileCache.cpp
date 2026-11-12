@@ -239,6 +239,11 @@ const dtTileCacheObstacle* dtTileCache::getObstacleByRef(dtObstacleRef ref)
 	return ob;
 }
 
+dtTileCacheMeshProcess::~dtTileCacheMeshProcess()
+{
+	// Defined out of line to fix the weak v-tables warning
+}
+
 dtStatus dtTileCache::addTile(unsigned char* data, const int dataSize, unsigned char flags, dtCompressedTileRef* result)
 {
 	// Make sure the data is in right format.
@@ -409,9 +414,8 @@ dtStatus dtTileCache::addBoxObstacle(const float* bmin, const float* bmax, unsig
 	ob->type = DT_OBSTACLE_BOX;
 	dtVcopy(ob->box.bmin, bmin);
 	dtVcopy(ob->box.bmax, bmax);
-
 	ob->areaId = areaId;
-
+	
 	ObstacleRequest* req = &m_reqs[m_nreqs++];
 	memset(req, 0, sizeof(ObstacleRequest));
 	req->action = REQUEST_ADD;
@@ -450,7 +454,6 @@ dtStatus dtTileCache::addBoxObstacle(const float* center, const float* halfExten
 	float sinhalf = sinf(-0.5f*yRadians);
 	ob->orientedBox.rotAux[0] = coshalf*sinhalf;
 	ob->orientedBox.rotAux[1] = coshalf*coshalf - 0.5f;
-
 	ob->areaId = areaId;
 
 	ObstacleRequest* req = &m_reqs[m_nreqs++];
@@ -734,12 +737,12 @@ dtStatus dtTileCache::buildNavMeshTile(const dtCompressedTileRef ref, dtNavMesh*
 			else if (ob->type == DT_OBSTACLE_BOX)
 			{
 				dtMarkBoxArea(*bc.layer, tile->header->bmin, m_params.cs, m_params.ch,
-					ob->box.bmin, ob->box.bmax, 0);
+					ob->box.bmin, ob->box.bmax, ob->areaId);
 			}
 			else if (ob->type == DT_OBSTACLE_ORIENTED_BOX)
 			{
 				dtMarkBoxArea(*bc.layer, tile->header->bmin, m_params.cs, m_params.ch,
-					ob->orientedBox.center, ob->orientedBox.halfExtents, ob->orientedBox.rotAux, 0);
+					ob->orientedBox.center, ob->orientedBox.halfExtents, ob->orientedBox.rotAux, ob->areaId);
 			}
 			else if (ob->type == DT_OBSTACLE_POLYGON)
 			{
@@ -869,7 +872,7 @@ void dtTileCache::getObstacleBounds(const struct dtTileCacheObstacle* ob, float*
 	}
 	else if (ob->type == DT_OBSTACLE_POLYGON)
 	{
-		// Convex hull obstacles
+		// Convex hull obstacles (Lambda Wars)
 		dtVcopy(bmin, ob->polygonBox.verts);
 		dtVcopy(bmax, ob->polygonBox.verts);
 
