@@ -21,6 +21,7 @@
 #include "glow_outline_effect.h"
 #include "c_hl2wars_player.h"
 #include "viewpostprocess.h"
+#include "igamesystem.h"
 #include "materialsystem/imesh.h"
 
 #ifdef ENABLE_CEF
@@ -42,6 +43,76 @@ ConVar default_fov( "default_fov", "75", FCVAR_CHEAT );
 ConVar fov_desired( "fov_desired", "75", FCVAR_USERINFO, "Sets the base field-of-view.", true, 1.0, true, 75.0 );
 
 vgui::HScheme g_hVGuiCombineScheme = 0;
+
+// --------------------------------------------------------------------------------- //
+// Frame rate limit. The engine resets fps_max to its default (100) whenever it
+// starts a map on this machine (SV_SpawnServer in engine.dll). cl_fps_max is saved,
+// follows every other change of fps_max and puts it back after that reset.
+// --------------------------------------------------------------------------------- //
+static bool s_bSyncingFpsMax = false;
+
+static ConVarRef &FpsMaxRef()
+{
+	static ConVarRef s_fps_max( "fps_max" );
+	return s_fps_max;
+}
+
+static void SetFpsMax( const char *pszValue )
+{
+	ConVarRef &fps_max = FpsMaxRef();
+	if( !fps_max.IsValid() || !V_strcmp( fps_max.GetString(), pszValue ) )
+		return;
+	s_bSyncingFpsMax = true;
+	fps_max.SetValue( pszValue );
+	s_bSyncingFpsMax = false;
+}
+
+static void ClFpsMaxChanged( IConVar *var, const char *pOldValue, float flOldValue )
+{
+	if( !s_bSyncingFpsMax )
+		SetFpsMax( ConVarRef( var ).GetString() );
+}
+
+ConVar cl_fps_max( "cl_fps_max", "400", FCVAR_ARCHIVE, "Frame rate limit. Follows fps_max and restores it when the engine resets fps_max on starting a map.", ClFpsMaxChanged );
+
+static void FpsMaxGlobalChanged( IConVar *var, const char *pOldValue, float flOldValue )
+{
+	if( s_bSyncingFpsMax || V_strcmp( var->GetName(), "fps_max" ) )
+		return;
+
+	ConVarRef fps_max( var );
+	if( engine->IsDrawingLoadingImage() && !V_strcmp( fps_max.GetString(), fps_max.GetDefault() ) )
+	{
+		// The reset of the engine while a map starts: keep the player's limit
+		DevMsg( "fps_max reset to %s while loading, restoring cl_fps_max %s\n", fps_max.GetString(), cl_fps_max.GetString() );
+		SetFpsMax( cl_fps_max.GetString() );
+		return;
+	}
+
+	s_bSyncingFpsMax = true;
+	cl_fps_max.SetValue( fps_max.GetString() );
+	s_bSyncingFpsMax = false;
+}
+
+class CFpsMaxSync : public CAutoGameSystem
+{
+public:
+	CFpsMaxSync() : CAutoGameSystem( "CFpsMaxSync" ) {}
+
+	virtual bool Init()
+	{
+		// The saved limit applies when config.cfg sets cl_fps_max, the default one now
+		g_pCVar->InstallGlobalChangeCallback( FpsMaxGlobalChanged );
+		SetFpsMax( cl_fps_max.GetString() );
+		return true;
+	}
+
+	virtual void Shutdown()
+	{
+		g_pCVar->RemoveGlobalChangeCallback( FpsMaxGlobalChanged );
+	}
+};
+static CFpsMaxSync s_FpsMaxSync;
 
 vgui::DHANDLE<CSDK_Logo_Panel> g_hLogoPanel;
 
