@@ -6,3 +6,4 @@
 - Fixed map overview images missing in the lobby, the lobby list and the main menu
 - Fixed windowed and borderless modes missing the largest resolutions when Windows display scaling is on
 - Fixed first person keys set in the menu being reset to the defaults
+- Fixed the frame rate limit dropping to 100 whenever a match starts
