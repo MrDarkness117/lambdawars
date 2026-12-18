@@ -383,6 +383,12 @@ static bool InitWorkshopServer( WorkshopItemId_t keepItem )
 		return false;
 	}
 
+	if( !WarsWorkshopSteam_Load() )
+	{
+		Warning( "Workshop: not available: %s\n", WarsWorkshopSteam_GetError() );
+		return false;
+	}
+
 	// The engine's game server client is an older interface version, see steam_gameserver.h
 	ISteamClient009 *pSteamClient = (ISteamClient009 *)g_pSteamClientGameServer;
 	HSteamUser hSteamUser = SteamGameServer_GetHSteamUser();

@@ -1073,6 +1073,7 @@ cscript //nologo ..\..\dllcopy.wsf "$(TargetDir)/$(TargetName).pdb" "$(TargetNam
     <ClInclude Include="lambdawars\wars_workshop_server.h" />
     <ClInclude Include="..\shared\lambdawars\wars_workshop_content.h" />
     <ClInclude Include="..\shared\lambdawars\wars_workshop_steam.h" />
+    <ClInclude Include="..\shared\lambdawars\wars_steamugc_interface.h" />
     <ClInclude Include="..\shared\lambdawars\unit_vphysicslocomotion.h" />
     <ClInclude Include="..\shared\lambdawars\wars_achievements.h" />
     <ClInclude Include="..\shared\lambdawars\wars_flora.h" />

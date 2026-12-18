@@ -102,6 +102,14 @@ bool CWarsWorkshop::TryInitSteam()
 
 	m_iInitAttempts++;
 
+	if( !WarsWorkshopSteam_Load() )
+	{
+		// wars_steamugc.dll is missing or a different version: retrying doesn't help
+		m_iInitAttempts = WORKSHOP_MAX_INIT_ATTEMPTS;
+		Warning( "Workshop: not available: %s\n", WarsWorkshopSteam_GetError() );
+		return false;
+	}
+
 	// The engine's ISteamClient can return interface versions newer than its own headers know
 	ISteamClient *pSteamClient = SteamClient();
 	HSteamUser hSteamUser = SteamAPI_GetHSteamUser();

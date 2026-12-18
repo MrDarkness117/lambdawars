@@ -5038,6 +5038,9 @@
     <ClInclude Include="..\shared\lambdawars\wars_workshop_steam.h">
       <Filter>Source Files\wars</Filter>
     </ClInclude>
+    <ClInclude Include="..\shared\lambdawars\wars_steamugc_interface.h">
+      <Filter>Source Files\wars</Filter>
+    </ClInclude>
     <ClInclude Include="..\shared\python\srcpy_standalone.h">
       <Filter>Source Files\Python</Filter>
     </ClInclude>
