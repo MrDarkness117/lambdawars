@@ -1,9 +1,9 @@
 //====== Copyright © Sandern Corporation, All rights reserved. ===========//
 //
 // Purpose: Plain wrapper around a current ISteamUGC (Steam Workshop) interface.
-//			See wars_workshop_steam.cpp for why this is separate from the
-//			regular steam api context. Only plain types cross this boundary,
-//			so callers never include the newer Steamworks headers.
+//			It is implemented in wars_steamugc.dll, see wars_steamugc_interface.h
+//			for why. Only plain types cross this boundary, so callers never
+//			include the newer Steamworks headers.
 //
 //=============================================================================//
 
@@ -28,6 +28,10 @@ enum WorkshopItemState_t
 	WORKSHOP_ITEM_DOWNLOAD_PENDING	= 32,
 };
 
+// Loads wars_steamugc.dll, which holds the code built against the Steamworks SDK
+// headers (see wars_steamugc_interface.h). Call it before anything else here. When it
+// returns false the Workshop is not available and WarsWorkshopSteam_GetError says why.
+bool WarsWorkshopSteam_Load();
 // Interface versions to request from the engine's ISteamClient (GetISteamGenericInterface)
 const char *WarsWorkshopSteam_GetUGCInterfaceVersion();
 const char *WarsWorkshopSteam_GetUtilsInterfaceVersion();

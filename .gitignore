@@ -200,6 +200,8 @@ src/thirdparty/python/PCBuild/Client/*
 src/thirdparty/python/PCBuild/Win32-pgi/*
 src/cef_process_helper/Debug
 src/cef_process_helper/Release
+src/wars_steamugc/Debug
+src/wars_steamugc/Release
 
 exposed_decl.pypp.txt
 named_tuple.py
