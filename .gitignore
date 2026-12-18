@@ -200,6 +200,8 @@ src/thirdparty/python/PCBuild/Client/*
 src/thirdparty/python/PCBuild/Win32-pgi/*
 src/cef_process_helper/Debug
 src/cef_process_helper/Release
+src/wars_steamugc/Debug
+src/wars_steamugc/Release
 
 exposed_decl.pypp.txt
 named_tuple.py
@@ -236,5 +238,9 @@ src/lib/public/libcef_d.lib
 src/lib/public/libcef_dll_wrapper_d.lib
 
 src/vice3
+
+# Steamworks SDK headers may not be redistributed, see src/public/steamworks_ugc/README.md
+/src/public/steamworks_ugc/*
+!/src/public/steamworks_ugc/README.md
 
 .idea/
