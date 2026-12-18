@@ -1,4 +1,4 @@
-//====== Copyright ï¿½ Sandern Corporation, All rights reserved. ===========//
+//====== Copyright © Sandern Corporation, All rights reserved. ===========//
 //
 // Purpose: Implementation of save/loading the Recast meshes
 //
