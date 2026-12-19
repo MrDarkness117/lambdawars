@@ -10,10 +10,12 @@
 #include "in_buttons.h"
 #include "hl2wars_gamerules.h"
 #include "proximity_voice.h"
+#include "team_voice_radio.h"
 #include "hl2wars_shareddefs.h"
 #include "unit_base_shared.h"
 #include "predicted_viewmodel.h"
 #include "world.h"
+#include "wars_pynet_resync_server.h"
 
 #ifdef ENABLE_PYTHON
 	#include "srcpy.h"
@@ -266,6 +268,11 @@ CBaseEntity *GetEntityFromMouseCommand( int idx )
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
+void CHL2WarsPlayer::OnVoiceTransmit( void )
+{
+	Wars_NoteTeamVoiceTransmit( this );
+}
+
 bool CHL2WarsPlayer::ClientCommand( const CCommand &args )
 {
 	// +lwvoip has to switch the channel before a controlled unit sees the command.
@@ -279,6 +286,9 @@ bool CHL2WarsPlayer::ClientCommand( const CCommand &args )
 		if( GetControlledUnit()->GetIUnit()->ClientCommand( args ) )
 			return true;
 	}
+
+	if( WarsPyNetResync_OnClientCommand( this, args ) )
+		return true;
 
 	if( !V_stricmp( args[0], "player_clearselection" ) )
 	{

@@ -7,6 +7,7 @@
 
 #include "cbase.h"
 #include "clientmode_wars.h"
+#include "wars_selection_circle_client.h"
 #include "vgui_int.h"
 #include "ienginevgui.h"
 #include "cdll_client_int.h"
@@ -21,6 +22,7 @@
 #include "glow_outline_effect.h"
 #include "c_hl2wars_player.h"
 #include "viewpostprocess.h"
+#include "igamesystem.h"
 #include "materialsystem/imesh.h"
 
 #ifdef ENABLE_CEF
@@ -42,6 +44,76 @@ ConVar default_fov( "default_fov", "75", FCVAR_CHEAT );
 ConVar fov_desired( "fov_desired", "75", FCVAR_USERINFO, "Sets the base field-of-view.", true, 1.0, true, 75.0 );
 
 vgui::HScheme g_hVGuiCombineScheme = 0;
+
+// --------------------------------------------------------------------------------- //
+// Frame rate limit. The engine resets fps_max to its default (100) whenever it
+// starts a map on this machine (SV_SpawnServer in engine.dll). cl_fps_max is saved,
+// follows every other change of fps_max and puts it back after that reset.
+// --------------------------------------------------------------------------------- //
+static bool s_bSyncingFpsMax = false;
+
+static ConVarRef &FpsMaxRef()
+{
+	static ConVarRef s_fps_max( "fps_max" );
+	return s_fps_max;
+}
+
+static void SetFpsMax( const char *pszValue )
+{
+	ConVarRef &fps_max = FpsMaxRef();
+	if( !fps_max.IsValid() || !V_strcmp( fps_max.GetString(), pszValue ) )
+		return;
+	s_bSyncingFpsMax = true;
+	fps_max.SetValue( pszValue );
+	s_bSyncingFpsMax = false;
+}
+
+static void ClFpsMaxChanged( IConVar *var, const char *pOldValue, float flOldValue )
+{
+	if( !s_bSyncingFpsMax )
+		SetFpsMax( ConVarRef( var ).GetString() );
+}
+
+ConVar cl_fps_max( "cl_fps_max", "400", FCVAR_ARCHIVE, "Frame rate limit. Follows fps_max and restores it when the engine resets fps_max on starting a map.", ClFpsMaxChanged );
+
+static void FpsMaxGlobalChanged( IConVar *var, const char *pOldValue, float flOldValue )
+{
+	if( s_bSyncingFpsMax || V_strcmp( var->GetName(), "fps_max" ) )
+		return;
+
+	ConVarRef fps_max( var );
+	if( engine->IsDrawingLoadingImage() && !V_strcmp( fps_max.GetString(), fps_max.GetDefault() ) )
+	{
+		// The reset of the engine while a map starts: keep the player's limit
+		DevMsg( "fps_max reset to %s while loading, restoring cl_fps_max %s\n", fps_max.GetString(), cl_fps_max.GetString() );
+		SetFpsMax( cl_fps_max.GetString() );
+		return;
+	}
+
+	s_bSyncingFpsMax = true;
+	cl_fps_max.SetValue( fps_max.GetString() );
+	s_bSyncingFpsMax = false;
+}
+
+class CFpsMaxSync : public CAutoGameSystem
+{
+public:
+	CFpsMaxSync() : CAutoGameSystem( "CFpsMaxSync" ) {}
+
+	virtual bool Init()
+	{
+		// The saved limit applies when config.cfg sets cl_fps_max, the default one now
+		g_pCVar->InstallGlobalChangeCallback( FpsMaxGlobalChanged );
+		SetFpsMax( cl_fps_max.GetString() );
+		return true;
+	}
+
+	virtual void Shutdown()
+	{
+		g_pCVar->RemoveGlobalChangeCallback( FpsMaxGlobalChanged );
+	}
+};
+static CFpsMaxSync s_FpsMaxSync;
 
 vgui::DHANDLE<CSDK_Logo_Panel> g_hLogoPanel;
 
@@ -525,35 +597,6 @@ static void EmitBoxEdgeQuad( CMeshBuilder &mb, const Vector &p0, const Vector &p
 	mb.Position3f( q0.x, q0.y, q0.z ); mb.TexCoord2f( 0, 0, 1 ); mb.Color4ub( cr, cg, cb, ca ); mb.AdvanceVertex();
 }
 
-static void EmitRingQuads( CMeshBuilder &mb, const Vector &origin, float rOuter, float thickness, bool bHighDetail, unsigned char cr, unsigned char cg, unsigned char cb, unsigned char ca )
-{
-	static float s_cos48[49], s_sin48[49];
-	static bool s_bInit = false;
-	if ( !s_bInit )
-	{
-		for ( int i = 0; i < 48; ++i )
-			SinCos( ( 2.0f * M_PI_F * (float)i ) / 48.0f, &s_sin48[i], &s_cos48[i] );
-		s_cos48[48] = 1.0f;
-		s_sin48[48] = 0.0f;
-		s_bInit = true;
-	}
-
-	const float rInner = MAX( 0.0f, rOuter - thickness );
-	const int stride = bHighDetail ? 1 : 2; // 48 segments for large units, 24 for regular units
-
-	for ( int i = 0; i < 48; i += stride )
-	{
-		const int next = i + stride;
-		const float c0 = s_cos48[i],    s0 = s_sin48[i];
-		const float c1 = s_cos48[next], s1 = s_sin48[next];
-
-		mb.Position3f( origin.x + c0 * rOuter, origin.y + s0 * rOuter, origin.z ); mb.TexCoord2f( 0, 0, 0 ); mb.Color4ub( cr, cg, cb, ca ); mb.AdvanceVertex();
-		mb.Position3f( origin.x + c1 * rOuter, origin.y + s1 * rOuter, origin.z ); mb.TexCoord2f( 0, 1, 0 ); mb.Color4ub( cr, cg, cb, ca ); mb.AdvanceVertex();
-		mb.Position3f( origin.x + c1 * rInner, origin.y + s1 * rInner, origin.z ); mb.TexCoord2f( 0, 1, 1 ); mb.Color4ub( cr, cg, cb, ca ); mb.AdvanceVertex();
-		mb.Position3f( origin.x + c0 * rInner, origin.y + s0 * rInner, origin.z ); mb.TexCoord2f( 0, 0, 1 ); mb.Color4ub( cr, cg, cb, ca ); mb.AdvanceVertex();
-	}
-}
-
 static Vector ProjectCornerToGround( const Vector &pt, C_BaseEntity *pIgnore )
 {
 	trace_t tr;
@@ -566,12 +609,6 @@ static Vector ProjectCornerToGround( const Vector &pt, C_BaseEntity *pIgnore )
 	return out;
 }
 
-struct SelectionCircleItem_t
-{
-	C_BaseEntity *pEnt;
-	float flScale;
-	bool bProjectToGround;
-};
 
 static bool GetSelectionVisualInfo( C_BaseEntity *pEnt, float &flScale, bool &bIsBox, bool &bProjectToGround )
 {
@@ -693,6 +730,12 @@ static void RenderBatchedSelectionCircles( CMatRenderContextPtr &pRenderContext,
 	if ( s_vecCircles.Count() <= 0 && s_vecBoxes.Count() <= 0 )
 		return;
 
+	if ( s_vecCircles.Count() > 0 )
+		WarsSelectionCircle_RenderAtlas( pRenderContext, s_vecCircles.Base(), s_vecCircles.Count() );
+
+	if ( s_vecBoxes.Count() <= 0 )
+		return;
+
 	IMaterial *pMat = materials->FindMaterial( "decals/selection_box_batched", TEXTURE_GROUP_CLIENT_EFFECTS, true );
 	if ( !pMat || pMat->IsErrorMaterial() )
 		return;
@@ -701,70 +744,6 @@ static void RenderBatchedSelectionCircles( CMatRenderContextPtr &pRenderContext,
 	IMesh *pMesh = pRenderContext->GetDynamicMesh( true );
 	if ( !pMesh )
 		return;
-
-	// 1. Batched procedural rings for units (constant thin width + smooth pulse animation)
-	if ( s_vecCircles.Count() > 0 )
-	{
-		const float flPulseT = fmodf( gpGlobals->curtime * 0.65f, 1.0f );
-		const float flPulseScale = 0.92f * ( 1.0f - flPulseT );
-		const unsigned char nPulseAlpha = (unsigned char)( 150.0f * ( 1.0f - flPulseT ) );
-		const bool bDrawPulse = ( flPulseScale > 0.05f && nPulseAlpha > 4 );
-		const int nMaxQuads = 1024;
-
-		int i = 0;
-		while ( i < s_vecCircles.Count() )
-		{
-			int nEnd = i;
-			int nBatchQuads = 0;
-			while ( nEnd < s_vecCircles.Count() )
-			{
-				const SelectionCircleItem_t &it = s_vecCircles[nEnd];
-				float rEst = it.pEnt->CollisionProp()->BoundingRadius2D() * it.flScale;
-				int segs = ( rEst > 60.0f ) ? 48 : 24;
-				int q = bDrawPulse ? ( segs * 2 ) : segs;
-				if ( nBatchQuads > 0 && nBatchQuads + q > nMaxQuads )
-					break;
-				nBatchQuads += q;
-				++nEnd;
-			}
-
-			CMeshBuilder meshBuilder;
-			meshBuilder.Begin( pMesh, MATERIAL_QUADS, nBatchQuads );
-
-			for ( ; i < nEnd; ++i )
-			{
-				const SelectionCircleItem_t &item = s_vecCircles[i];
-				C_BaseEntity *pEnt = item.pEnt;
-				Vector origin = pEnt->GetRenderOrigin();
-				origin.z += pEnt->CollisionProp()->OBBMins().z;
-				if ( item.bProjectToGround || ( !( pEnt->GetFlags() & FL_ONGROUND ) && !pEnt->GetGroundEntity() ) )
-				{
-					trace_t tr;
-					UTIL_TraceLine( Vector( origin.x, origin.y, origin.z + 16.0f ), Vector( origin.x, origin.y, origin.z - 1024.0f ), MASK_SOLID_BRUSHONLY, pEnt, COLLISION_GROUP_NONE, &tr );
-					if ( tr.fraction < 1.0f && !tr.startsolid )
-						origin.z = tr.endpos.z;
-				}
-				origin.z += 4.0f;
-
-				float r = pEnt->CollisionProp()->BoundingRadius2D() * item.flScale;
-				if ( r < 8.0f )
-					r = 16.0f;
-
-				const bool bHighDetail = ( r > 60.0f );
-				const float thickness = clamp( r * 0.12f, 2.5f, 5.0f );
-
-				unsigned char cr, cg, cb, ca;
-				GetSelectionColor( pEnt, 230, cr, cg, cb, ca );
-
-				EmitRingQuads( meshBuilder, origin, r, thickness, bHighDetail, cr, cg, cb, ca );
-				if ( bDrawPulse )
-					EmitRingQuads( meshBuilder, origin, r * flPulseScale, thickness * 0.7f, bHighDetail, cr, cg, cb, nPulseAlpha );
-			}
-
-			meshBuilder.End();
-			pMesh->Draw();
-		}
-	}
 
 	// 2. Batched thin OBB perimeter boxes for buildings (unit_square), projected to ground per corner
 	if ( s_vecBoxes.Count() > 0 )

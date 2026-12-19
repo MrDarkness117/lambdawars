@@ -18,6 +18,7 @@
 #include "hl2wars_util_shared.h"
 #include "wars_mapboundary.h"
 #include "hl2wars_in_main.h"
+#include "wars_pynet_resync_client.h"
 
 #ifdef ENABLE_PYTHON
 	#include "srcpy.h"
@@ -312,6 +313,7 @@ void C_HL2WarsPlayer::OnDataChanged( DataUpdateType_t updateType )
 	}
 
 	BaseClass::OnDataChanged( updateType );
+	WarsPyNetResync_OnPlayerDataChanged( this, updateType );
 }
 
 //-----------------------------------------------------------------------------
