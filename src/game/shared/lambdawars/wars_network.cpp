@@ -7,6 +7,7 @@
 
 #include "cbase.h"
 #include "wars_network.h"
+#include "wars_pynet_resync_server.h"
 #include "inetchannelinfo.h"
 
 #ifdef ENABLE_PYTHON
@@ -210,8 +211,9 @@ void WarsNet_StartEntityUpdate( edict_t *pClientEdict, EHANDLE ent )
 
 	// Base information
 	INetChannelInfo* pNetInfo = engine->GetPlayerNetInfo( ENTINDEX( pClientEdict ) );
-	s_isLoopback = pNetInfo->IsLoopback();
-	s_clientSteamID = *engine->GetClientSteamID( pClientEdict );
+	s_isLoopback = WarsPyNetResync_IsLocalLoopbackClient( pNetInfo );
+	const CSteamID *pSteamID = engine->GetClientSteamID( pClientEdict );
+	s_clientSteamID = pSteamID ? *pSteamID : CSteamID();
 	s_variableMessageData.Purge();
 	s_baseMessageData.type = k_EMsgClient_PyEntityUpdate;
 	int iSerialNum = ent.GetSerialNumber() & (1 << NUM_NETWORKED_EHANDLE_SERIAL_NUMBER_BITS) - 1;
@@ -252,6 +254,11 @@ bool WarsNet_EndEntityUpdate()
 		return true;
 	}
 
+	if( !s_clientSteamID.IsValid() || !steamgameserverapicontext || !steamgameserverapicontext->SteamGameServerNetworking() )
+	{
+		return false;
+	}
+
 	return steamgameserverapicontext->SteamGameServerNetworking()->SendP2PPacket( s_clientSteamID, 
 		s_variableMessageData.Base(), s_variableMessageData.TellMaxPut(), k_EP2PSendReliable, WARSNET_CLIENT_CHANNEL );
 }
@@ -285,7 +292,7 @@ void WarsNet_WriteEntityData( const char *name, boost::python::object data, bool
 //-----------------------------------------------------------------------------
 void WarsNet_WriteMessageData( IRecipientFilter& filter, const char *name, boost::python::object msg )
 {
-	if( !steamgameserverapicontext->SteamGameServerNetworking() || !engine )
+	if( !engine )
 		return;
 
 	CUtlBuffer buf;
@@ -310,7 +317,10 @@ void WarsNet_WriteMessageData( IRecipientFilter& filter, const char *name, boost
 			continue;
 
 		INetChannelInfo* pNetInfo = engine->GetPlayerNetInfo( iEntIdx );
-		bool isLoopback = pNetInfo->IsLoopback();
+		if( !pNetInfo )
+			continue;
+
+		bool isLoopback = WarsPyNetResync_IsLocalLoopbackClient( pNetInfo );
 
 		if( wars_net_debug_send.GetBool() )
 		{
@@ -318,15 +328,19 @@ void WarsNet_WriteMessageData( IRecipientFilter& filter, const char *name, boost
 				Plat_FloatTime(), buf.TellMaxPut(), isLoopback ? "loopback" : "Steam P2P Networking" );
 		}
 
-		if( s_isLoopback )
+		if( isLoopback )
 		{
 			WarsMessageData_t *pMessageData = warsextension->InsertClientMessage();
 			pMessageData->buf.Put( buf.Base(), buf.TellMaxPut() );
 		}
 		else
 		{
-			steamgameserverapicontext->SteamGameServerNetworking()->SendP2PPacket( *engine->GetClientSteamID( pPlayer->edict() ), 
-				buf.Base(), buf.TellMaxPut(), filter.IsReliable() ? k_EP2PSendReliable : k_EP2PSendUnreliable, WARSNET_CLIENT_CHANNEL );
+			const CSteamID *pSteamID = engine->GetClientSteamID( pPlayer->edict() );
+			if( pSteamID && pSteamID->IsValid() && steamgameserverapicontext && steamgameserverapicontext->SteamGameServerNetworking() )
+			{
+				steamgameserverapicontext->SteamGameServerNetworking()->SendP2PPacket( *pSteamID, 
+					buf.Base(), buf.TellMaxPut(), filter.IsReliable() ? k_EP2PSendReliable : k_EP2PSendUnreliable, WARSNET_CLIENT_CHANNEL );
+			}
 		}
 	}
 }

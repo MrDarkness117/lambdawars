@@ -8,6 +8,7 @@
 #include "cbase.h"
 #include "wars_network.h"
 #include "wars_matchmaking.h"
+#include "wars_pynet_resync_client.h"
 #include "steam/steam_api.h"
 
 #ifdef ENABLE_PYTHON
@@ -454,6 +455,7 @@ void CWarsNet::OnP2PSessionRequest( P2PSessionRequest_t *pCallback )
 {
 	// we'll accept a connection from anyone
 	steamapicontext->SteamNetworking()->AcceptP2PSessionWithUser( pCallback->m_steamIDRemote );
+	WarsPyNetResync_OnP2PSessionAccepted();
 }
 
 //-----------------------------------------------------------------------------
@@ -462,6 +464,7 @@ void CWarsNet::OnP2PSessionRequest( P2PSessionRequest_t *pCallback )
 void CWarsNet::OnP2PSessionConnectFail( P2PSessionConnectFail_t *pCallback )
 {
 	Warning( "CWarsNet::OnP2PSessionConnectFail: %s\n", WarsNet_TranslateP2PConnectErr( pCallback->m_eP2PSessionError ) );
+	WarsPyNetResync_OnP2PSessionConnectFail( pCallback->m_steamIDRemote );
 
 #ifdef ENABLE_PYTHON
 	boost::python::dict kwargs;

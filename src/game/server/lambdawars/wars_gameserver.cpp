@@ -5,6 +5,7 @@
 #include "filesystem.h"
 #include "tier1/utlbuffer.h"
 #include "wars_network.h"
+#include "wars_pynet_resync_server.h"
 #include "wars_workshop_server.h"
 #include "bspfile.h"
 
@@ -677,6 +678,7 @@ void CWarsGameServer::OnP2PSessionConnectFail( P2PSessionConnectFail_t *pCallbac
 #if defined(USE_WARS_NETWORK) && defined(ENABLE_PYTHON)
 		Warning( "Resetting Python networked vars for player %s due p2p session connect fail (%s)\n", 
 			pPlayer->GetPlayerName(), WarsNet_TranslateP2PConnectErr( pCallback->m_eP2PSessionError ) );
+		WarsPyNetResync_OnP2PSessionConnectFail( pCallback->m_steamIDRemote );
 		PyNetworkVarsResetClientTransmitBits( i - 1 );
 #else
 		Warning( "CWarsGameServer::OnP2PSessionConnectFail player %s: %s\n", 

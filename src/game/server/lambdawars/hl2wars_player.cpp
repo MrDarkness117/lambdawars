@@ -13,6 +13,7 @@
 #include "unit_base_shared.h"
 #include "predicted_viewmodel.h"
 #include "world.h"
+#include "wars_pynet_resync_server.h"
 
 #ifdef ENABLE_PYTHON
 	#include "srcpy.h"
@@ -273,6 +274,9 @@ bool CHL2WarsPlayer::ClientCommand( const CCommand &args )
 		if( GetControlledUnit()->GetIUnit()->ClientCommand( args ) )
 			return true;
 	}
+
+	if( WarsPyNetResync_OnClientCommand( this, args ) )
+		return true;
 
 	if( !V_stricmp( args[0], "player_clearselection" ) )
 	{
