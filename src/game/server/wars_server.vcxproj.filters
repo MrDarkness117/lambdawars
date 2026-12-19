@@ -1729,6 +1729,9 @@
     <ClCompile Include="lambdawars\wars_weapon.cpp">
       <Filter>Source Files\wars</Filter>
     </ClCompile>
+    <ClCompile Include="lambdawars\wars_pynet_resync_server.cpp">
+      <Filter>Source Files\wars</Filter>
+    </ClCompile>
     <ClCompile Include="..\shared\lambdawars\fowmgr.cpp">
       <Filter>Source Files\wars\Shared</Filter>
     </ClCompile>
@@ -3694,6 +3697,9 @@
       <Filter>Source Files\wars</Filter>
     </ClInclude>
     <ClInclude Include="lambdawars\wars_weapon.h">
+      <Filter>Source Files\wars</Filter>
+    </ClInclude>
+    <ClInclude Include="lambdawars\wars_pynet_resync_server.h">
       <Filter>Source Files\wars</Filter>
     </ClInclude>
     <ClInclude Include="..\shared\lambdawars\fowmgr.h">

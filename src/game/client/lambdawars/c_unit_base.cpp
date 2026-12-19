@@ -13,6 +13,7 @@
 #include "glow_outline_effect.h"
 #include "wars_unit_health_sync_client.h"
 #include "wars_unit_datachanged_client.h"
+#include "wars_pynet_resync_client.h"
 
 #include <vgui_controls/Controls.h>
 #include <vgui/ISurface.h>
@@ -307,6 +308,7 @@ void CUnitBase::OnDataChanged( DataUpdateType_t updateType )
 	}
 
 	WarsUnitHealthSync_OnDataChanged( this, updateType );
+	WarsPyNetResync_OnUnitDataChanged( this, updateType );
 
 	// Health changed?
 	if( m_iHealth != m_iOldHealth )

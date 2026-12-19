@@ -2318,6 +2318,9 @@
     <ClCompile Include="lambdawars\wars_unit_datachanged_client.cpp">
       <Filter>Source Files\wars</Filter>
     </ClCompile>
+    <ClCompile Include="lambdawars\wars_pynet_resync_client.cpp">
+      <Filter>Source Files\wars</Filter>
+    </ClCompile>
     <ClCompile Include="lambdawars\wars_minimap_batch_client.cpp">
       <Filter>Source Files\wars</Filter>
     </ClCompile>
@@ -4466,6 +4469,9 @@
       <Filter>Source Files\wars</Filter>
     </ClInclude>
     <ClInclude Include="lambdawars\wars_unit_datachanged_client.h">
+      <Filter>Source Files\wars</Filter>
+    </ClInclude>
+    <ClInclude Include="lambdawars\wars_pynet_resync_client.h">
       <Filter>Source Files\wars</Filter>
     </ClInclude>
     <ClInclude Include="lambdawars\wars_minimap_batch_client.h">
